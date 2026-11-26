@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 from typing import Any
+from functools import lru_cache
 
 import chromadb
 
@@ -27,12 +28,19 @@ def _get_client() -> chromadb.ClientAPI:
     return _client
 
 
+@lru_cache(maxsize=4)
 def get_or_create_collection(name: str = _COLLECTION_NAME) -> chromadb.Collection:
     """Return (or create) a ChromaDB collection."""
-    return _get_client().get_or_create_collection(
+    provider = os.getenv("EMBEDDING_PROVIDER", "local")
+    model = os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5") if provider == "local" else "text-embedding-3-small"
+    signature = f"{provider}/{model}"
+    collection = _get_client().get_or_create_collection(
         name=name,
-        metadata={"hnsw:space": "cosine"},
+        metadata={"hnsw:space": "cosine", "embedding_model": signature},
     )
+    if (collection.metadata or {}).get("embedding_model") != signature:
+        raise ValueError("Embedding model mismatch. Choose fresh paired SQLite and Chroma paths and re-index.")
+    return collection
 
 
 def add_documents(
