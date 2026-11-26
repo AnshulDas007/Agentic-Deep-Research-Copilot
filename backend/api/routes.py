@@ -33,6 +33,7 @@ from backend.api.schemas import (
 )
 from backend.core.agent import run_agent
 from backend.database import relational_db
+from backend.ingestion.demo import papers
 from backend.ingestion.chunker import chunk_and_store
 from backend.ingestion.document_loader import load_pdf
 
@@ -198,13 +199,14 @@ async def delete_session(session_id: str, x_visitor_token: str | None = Header(N
 async def get_messages(session_id: str, x_visitor_token: str | None = Header(None)):
     """Get all messages for a chat session."""
     await _authorize(session_id, x_visitor_token)
-    messages = await relational_db.get_messages(session_id)
+    messages = await relational_db.get_messages(session_id, with_evidence=True)
     return [
         MessageInfo(
             id=m.id,
             role=m.role,
             content=m.content,
             timestamp=m.timestamp,
+            passages=m.evidence.passages if m.evidence else [],
         )
         for m in messages
     ]
@@ -216,12 +218,14 @@ async def get_messages(session_id: str, x_visitor_token: str | None = Header(Non
 async def list_documents():
     """List all ingested documents."""
     docs = await relational_db.list_documents()
+    identifiers = papers() if DEMO_MODE else {}
     return [
         {
             "id": d.id,
             "filename": d.filename,
             "upload_time": d.upload_time,
             "chunk_count": d.chunk_count,
+            "arxiv_id": identifiers.get(d.filename),
         }
         for d in docs
     ]
