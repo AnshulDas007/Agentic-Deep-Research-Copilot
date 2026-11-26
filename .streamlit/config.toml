@@ -1,0 +1,11 @@
+[theme]
+base = "light"
+primaryColor = "#215c4f"
+backgroundColor = "#faf9f5"
+secondaryBackgroundColor = "#eeeee7"
+textColor = "#192e29"
+linkColor = "#216050"
+borderColor = "#cdd4cb"
+baseRadius = "medium"
+headingFont = "serif"
+showWidgetBorder = true
