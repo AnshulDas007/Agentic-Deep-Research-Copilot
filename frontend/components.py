@@ -4,8 +4,15 @@ Components — Reusable Streamlit UI widgets.
 
 from __future__ import annotations
 
+import os
+from html import escape
+
 import streamlit as st
 from frontend import api_client
+
+
+def _demo() -> bool:
+    return os.getenv("DEMO_MODE") == "1"
 
 
 # ── Sidebar: Session List ───────────────────────────────────────────────────
@@ -22,12 +29,26 @@ def render_session_sidebar() -> str | None:
         use_container_width=True,
         help="Start a new conversation",
     ):
-        session = api_client.create_session()
+        try:
+            session = api_client.create_session()
+        except Exception:
+            st.sidebar.error("Could not create a chat. Check the API and try again.")
+            return None
         st.session_state["active_session"] = session["id"]
+        st.session_state.setdefault("my_sessions", {})[session["id"]] = session.get("title", "New Chat")
         st.rerun()
 
     try:
-        sessions = api_client.get_sessions()
+        if _demo():
+            # Public demo: show only the chats started in THIS browser session.
+            mine = st.session_state.setdefault("my_sessions", {})
+            if not mine:
+                first = api_client.create_session()
+                mine[first["id"]] = first.get("title", "New Chat")
+                st.session_state["active_session"] = first["id"]
+            sessions = [{"id": sid, "title": title} for sid, title in mine.items()]
+        else:
+            sessions = api_client.get_sessions()
     except Exception:
         st.sidebar.warning("⚠️ Cannot reach backend.")
         return None
@@ -44,8 +65,6 @@ def render_session_sidebar() -> str | None:
         col1, col2 = st.sidebar.columns([5, 1])
         with col1:
             label = s.get("title", "Untitled")[:28]
-            # Highlight active session via container CSS class
-            container_cls = "session-active" if is_active else ""
             if col1.button(
                 f"{'▸ ' if is_active else '  '}{label}",
                 key=f"sel_{sid}",
@@ -60,7 +79,12 @@ def render_session_sidebar() -> str | None:
                 key=f"del_{sid}",
                 help="Delete this chat and all its messages",
             ):
-                api_client.delete_session(sid)
+                try:
+                    api_client.delete_session(sid)
+                except Exception:
+                    st.sidebar.error("Could not delete this chat. Try again.")
+                    return active
+                st.session_state.get("my_sessions", {}).pop(sid, None)
                 if active == sid:
                     st.session_state["active_session"] = None
                 st.rerun()
@@ -74,6 +98,10 @@ def render_file_uploader() -> None:
     """Render a PDF upload widget in the sidebar."""
     st.sidebar.markdown("---")
     st.sidebar.markdown("## 📁 upload papers")
+
+    if _demo():
+        st.sidebar.caption("Uploads are turned off in the public demo. The papers below are pre-loaded.")
+        return
 
     uploaded = st.sidebar.file_uploader(
         "Choose a PDF",
@@ -118,7 +146,7 @@ def render_documents_list() -> None:
         return
 
     for d in docs:
-        fname = d.get("filename", "unknown.pdf")
+        fname = escape(d.get("filename", "unknown.pdf"))
         chunks = d.get("chunk_count", 0)
         st.sidebar.markdown(
             f"""
