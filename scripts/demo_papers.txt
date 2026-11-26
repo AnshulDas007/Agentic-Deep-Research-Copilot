@@ -1,0 +1,6 @@
+# arXiv identifier and citation filename stem. All five papers are CC BY 4.0.
+2210.03629 ReAct
+2201.11903 Chain_of_Thought_Prompting
+2305.10601 Tree_of_Thoughts
+2303.11366 Reflexion
+2310.11511 Self_RAG
