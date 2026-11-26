@@ -22,7 +22,7 @@ flowchart LR
 2. FastAPI hashes the token and checks the requested session. A separate SQLite ownership table also works with databases created before demo mode. Quota checks happen before inference.
 3. The agent builds a prompt from the system instructions, six recent user/assistant messages and the new question. A LangGraph conditional edge reads the model's tool calls. With calls, the tool node runs them and returns observations to the model. After two tool rounds the agent must answer from the evidence already returned. A final text response ends the graph. The default step limit is eight and the whole turn has a 120-second deadline.
 4. The local search tool embeds the question and requests five cosine neighbors. Each result includes source text and the PDF page. Semantic Scholar supplies paper metadata when available. Personal mode can optionally enable SerpAPI with its own key.
-5. SQLite saves the user message and final answer in one transaction. The UI renders Markdown. Session deletion removes its messages and ownership record.
+5. The paper tool returns two representations of the same search: formatted context for Gemini and structured passages for the UI. SQLite saves the question, answer and any distinct retrieved passages in one transaction. An optional row in the message_evidence table holds the snapshot. Older answers display normally. Session deletion cascades to the saved passages.
 
 Code entry points are [API routes](backend/api/routes.py), [the graph](backend/core/agent.py), [tools](backend/core/tools.py) and [the UI client](frontend/api_client.py).
 
