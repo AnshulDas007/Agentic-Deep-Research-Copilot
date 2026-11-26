@@ -1,261 +1,78 @@
-# 🔬 Agentic Deep-Research Copilot
+# Agentic Deep-Research Copilot
 
-**Accelerate academic research 10× with an AI agent that reads your papers, finds new ones, and synthesizes everything.**
+Ask a question about a research paper, follow up in the same chat, and check the cited PDF page. The app uses Gemini to choose tools and write answers. It embeds the papers and searches them on the host CPU. The demo includes five papers on language-model reasoning and retrieval.
 
-An intelligent agentic system that ingests academic PDFs, autonomously decides which research tools to use, chains multiple searches together, and delivers comprehensive, multi-source answers — powered by a **LangGraph state machine**, not a simple RAG pipeline.
+Try **“Which two kinds of steps does ReAct interleave? Cite the PDF page.”** Then ask **“How do observations affect the next step?”** Compare the answer with the original paper. Page numbers count from the first page of the PDF.
 
----
+## Run the demo locally
 
-## 🏗️ Architecture
-
-```
-┌─────────────────┐           ┌──────────────────┐           ┌─────────────────────┐
-│  Streamlit App   │  HTTP     │   FastAPI API     │           │    LangGraph Agent   │
-│  (Chat + Upload) │ ◄──────► │   (REST Gateway)  │ ────────► │    (GPT-4o + Tools)  │
-└─────────────────┘           └────────┬─────────┘           └──────────┬──────────┘
-                                       │                        ┌───────┼───────┐
-                                       │                        ▼       ▼       ▼
-                              ┌────────▼─────────┐       ┌──────┐ ┌──────┐ ┌──────┐
-                              │     SQLite        │       │  KB  │ │ Sem. │ │ Web  │
-                              │   (Sessions,      │       │Search│ │Scholar│ │Search│
-                              │    Messages,      │       └──┬───┘ └──────┘ └──────┘
-                              │    Documents)      │          │
-                              └──────────────────┘    ┌──────▼───────┐
-                                                      │   ChromaDB   │
-                                                      │  (Vectors)   │
-                                                      └──────────────┘
-```
-
-**Tech Stack:** FastAPI • LangGraph • LangChain • OpenAI GPT-4o • ChromaDB • SQLite • Streamlit • Docker Compose
-
----
-
-## ✨ What Makes It "Agentic"?
-
-Traditional RAG retrieves chunks and pastes them into a prompt. This system uses a **LangGraph state machine** that gives the AI agent autonomy to:
-
-1. **Decide which tool to use** — The agent reads your question and decides whether to search your uploaded papers, query Semantic Scholar for citation data, or perform a live web search.
-2. **Chain multiple tools** — If the knowledge base doesn't have enough context, the agent will automatically call additional tools before responding.
-3. **Synthesize across sources** — The agent combines findings from local PDFs, academic databases, and web results into a single, sourced answer.
-
----
-
-## 🤖 AI Agent System
-
-```
-User Query ──► Agent Node (GPT-4o) ──► Tool Calls? ──► YES ──► Execute Tools ──► Back to Agent
-                                           │
-                                           NO ──► Return Final Answer
-```
-
-| Agent Component | Role |
-|---|---|
-| 🔍 **Knowledge Base Search** | Vector similarity search over your uploaded PDFs (ChromaDB) |
-| 📚 **Semantic Scholar Search** | Find related papers, citation counts, and abstracts |
-| 🌐 **Web Search** | Live web search via SerpAPI for current information |
-| 🧠 **ResearchCopilot Persona** | System prompt enforcing citation discipline and synthesis |
-
----
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-- **Python 3.10+** (tested on 3.14)
-- **OpenAI API key** ([get one here](https://platform.openai.com/api-keys))
-
-### 1. Clone & Setup
+Use Python 3.12 and a Google AI Studio project with access to a tool-capable model. The tested model is `gemini-3.5-flash-lite`. Check your project's billing tier and available quota before using a key for a public app. [Google AI Studio](https://aistudio.google.com/) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing)
 
 ```bash
-git clone <your-repo-url>
-cd agentic-research-copilot
-
-# Create virtual environment
-python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# macOS / Linux
+git clone --branch deployment https://github.com/AnshulDas007/Agentic-Deep-Research-Copilot.git
+cd Agentic-Deep-Research-Copilot
+python3.12 -m venv .venv
 source .venv/bin/activate
-
-# Install all dependencies
-pip install -r requirements-backend.txt
-pip install -r requirements-frontend.txt
+python -m pip install -r requirements.txt
+python -m pip check
+cp -n .env.example .env
+chmod 600 .env
 ```
 
-### 2. Configure Environment
+Set `GOOGLE_API_KEY` in the local `.env`. Start Streamlit, then open the displayed localhost URL. The first visit downloads the five PDFs and the embedding model. The API starts after validating the index. Subsequent starts reuse it while the data directory exists.
 
 ```bash
-# Edit the .env file and add your API keys:
-
-# Required
-OPENAI_API_KEY=sk-your-openai-key-here
-
-# Optional — enables web search tool
-SERPAPI_API_KEY=your-serpapi-key-here
-
-# Optional — higher rate limits for Semantic Scholar
-SEMANTIC_SCHOLAR_API_KEY=your-key-here
+DEMO_MODE=1 EMBEDDED_BACKEND=1 python -m streamlit run frontend/app.py --server.address 127.0.0.1
 ```
 
-### 3. Run the Application
+### Personal mode with PDF uploads
+
+Keep the example's `DEMO_MODE=0` and `EMBEDDED_BACKEND=0`. Run the following in two terminals with the project venv active.
 
 ```bash
-# Terminal 1: FastAPI backend
-uvicorn backend.main:app --reload --port 8000
-
-# Terminal 2: Streamlit frontend
-streamlit run frontend/app.py
+# Terminal 1
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+# Terminal 2
+python -m streamlit run frontend/app.py --server.address 127.0.0.1
 ```
 
-### 4. Open the App
+Select **New Chat**, upload a text-based PDF up to 10 MiB, and choose **Process & Index PDF**. Personal mode starts with its own empty library. To seed it with the demo papers too, run `python scripts/ingest_demo.py` before starting the servers. Scanned pages need a text layer. API documentation is available at `http://127.0.0.1:8000/docs`.
 
-Visit **http://localhost:8501** → Upload a paper → Start asking questions!
+## Where the answer comes from
 
----
+1. FastAPI checks the chat owner and demo limits. SQLite returns the six most recent chat messages.
+2. The LangGraph agent asks Gemini whether it needs a tool. For indexed papers, the search tool encodes the question and retrieves five passages from Chroma, each tagged with a filename and PDF page.
+3. Gemini receives the passages and can request another tool or answer. The API saves the completed question and answer together. The visitor can check the cited page against the original PDF.
 
-## 🐳 Docker Deployment
+Academic searches send search terms to Semantic Scholar. Questions, recent history and selected passages go to Google. A public visitor gets temporary access to their own chats. Uploads and SerpAPI web search are disabled in that mode. The API limits a visit to five questions by default, an instance to 30 per UTC day and concurrent demo questions to two. A new browser session gets a new visit, and restarting the API resets its in-memory quota. A question can require multiple model calls.
+
+## Verification
 
 ```bash
-docker-compose up --build
+python -m pip install pytest
+python -m pytest -q
+DEMO_MODE=1 python scripts/ingest_demo.py
+DEMO_MODE=1 python evaluation/retrieval.py
 ```
 
-| Service | Port | Description |
-|---|---|---|
-| Backend | `8000` | FastAPI API server |
-| Frontend | `8501` | Streamlit UI |
+On an Apple Silicon Mac with Python 3.12.16, a fresh embedded startup took **60.25 seconds**, including paper and model downloads. A restart with the index already built took **2.98 seconds** in a separate run. The five PDFs produced **623 chunks**. The expected paper appeared in the first five passages for **7 of 7** standalone questions. Both cross-paper questions retrieved both expected sources. The sample is small and several prompts name the paper. Hit@5 measures source retrieval. It does not score the generated answer. The question sheet also includes an academic search, a follow-up and an unanswerable question. [Evaluation questions](evaluation/questions.csv)
 
----
+All ten offline tests passed. In a three-turn Streamlit test with the configured Gemini model, the initial ReAct answer cited pages 1–2, the follow-up cited pages 6 and 8, and the final answer acknowledged the requested information was absent. The turns took 6.15, 10.34 and 7.07 seconds, respectively. These are individual local measurements. The local upload check retrieved page 1 from a newly uploaded sample. Semantic Scholar returned HTTP 429 during the live check. Its availability is independent of local paper search.
 
-## 📱 Features
+## Project documents
 
-| Feature | Description |
+- [Product requirements](Project_Requirement_Doc%28PRD%29.md) covers the users, scope and acceptance checks.
+- [Project architecture](Project_Architecture.md) traces ingestion and a chat turn through the code.
+- [Deployment guide](FINAL_DEPLOYMENT.md) describes storage, startup, Streamlit configuration and failure recovery.
+
+## Demo sources
+
+The app downloads the authors’ PDFs from arXiv and splits their text for retrieval. All five selected versions carry [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source pages list all authors and link to the PDFs.
+
+| Citation filename | Paper |
 |---|---|
-| 📄 **PDF Ingestion** | Upload PDFs → text extraction → semantic chunking → vector embeddings |
-| 💬 **Agentic Chat** | Multi-step reasoning with autonomous tool selection |
-| 📚 **Academic Search** | Semantic Scholar integration for papers, citations, and abstracts |
-| 🌐 **Web Search** | SerpAPI-powered search for current information |
-| 🗂️ **Session Management** | Multiple chat sessions with full history persistence |
-| 📊 **Document Library** | View all uploaded documents and their chunk counts |
-| 🎨 **Premium UI** | Dark-themed glassmorphism design with animations |
-| 🚀 **Onboarding** | Guided welcome screen for new users |
-
----
-
-## 📁 Project Structure
-
-```
-agentic-research-copilot/
-├── backend/                # ⚙️ FastAPI Backend
-│   ├── main.py                    # App entry point
-│   ├── _compat.py                 # Python 3.14 compatibility patch
-│   ├── api/
-│   │   ├── routes.py              # REST endpoints (/upload, /chat, /sessions)
-│   │   └── schemas.py             # Pydantic request/response models
-│   ├── core/
-│   │   ├── agent.py               # LangGraph state machine & orchestrator
-│   │   ├── tools.py               # Tool definitions (KB, Semantic Scholar, Web)
-│   │   └── prompts.py             # System prompt & persona instructions
-│   ├── database/
-│   │   ├── vector_db.py           # ChromaDB wrapper (add, query, count)
-│   │   └── relational_db.py       # SQLAlchemy models (sessions, messages, docs)
-│   └── ingestion/
-│       ├── document_loader.py     # PDF text extraction via pypdf
-│       └── chunker.py             # Text splitting + embedding generation
-├── frontend/               # 🖥️ Streamlit Frontend
-│   ├── app.py                     # Main UI (sidebar + chat area)
-│   ├── api_client.py              # HTTP client for backend APIs
-│   └── components.py              # Reusable widgets (sessions, uploader, chat)
-├── data/                   # 🗄️ Runtime Data (git-ignored)
-│   ├── chroma_db/                 # ChromaDB persistent storage
-│   ├── app.db                     # SQLite database
-│   └── uploads/                   # Uploaded PDF files
-├── docs/                   # 📄 Documentation
-│   ├── PRD.md                     # Product Requirements Document
-│   └── ARCHITECTURE.md            # System Architecture Document
-├── .env                           # 🔐 API keys & configuration
-├── docker-compose.yml             # 🐳 Multi-container orchestration
-├── requirements-backend.txt
-├── requirements-frontend.txt
-└── README.md
-```
-
----
-
-## 🔌 API Endpoints
-
-The backend exposes a REST API at `http://localhost:8000`. Interactive docs at `/docs` (Swagger UI).
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/` | Health check |
-| `POST` | `/api/upload` | Upload and process a PDF |
-| `POST` | `/api/chat` | Send a message to the AI agent |
-| `POST` | `/api/sessions` | Create a new chat session |
-| `GET` | `/api/sessions` | List all chat sessions |
-| `GET` | `/api/sessions/{id}/messages` | Get messages for a session |
-| `DELETE` | `/api/sessions/{id}` | Delete a session |
-| `GET` | `/api/documents` | List all indexed documents |
-| `GET` | `/docs` | Auto-generated Swagger UI |
-
----
-
-## ⚙️ Configuration
-
-All configuration is via environment variables in `.env`:
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `OPENAI_API_KEY` | ✅ | — | OpenAI API key for GPT-4o and embeddings |
-| `SERPAPI_API_KEY` | ❌ | — | Enables the web search tool |
-| `SEMANTIC_SCHOLAR_API_KEY` | ❌ | — | Higher rate limits for Semantic Scholar |
-| `CHROMA_PERSIST_DIR` | ❌ | `data/chroma_db` | ChromaDB storage directory |
-| `SQLITE_DB_PATH` | ❌ | `data/app.db` | SQLite database file path |
-| `UPLOAD_DIR` | ❌ | `data/uploads` | Directory for uploaded PDFs |
-| `BACKEND_HOST` | ❌ | `0.0.0.0` | Backend server host |
-| `BACKEND_PORT` | ❌ | `8000` | Backend server port |
-
----
-
-## 📖 Usage Guide
-
-### 1. Upload a Research Paper
-
-1. Use the **📁 Upload Papers** section in the sidebar
-2. Drag & drop a PDF or click **Browse files**
-3. Click **⬆️ Process & Index PDF**
-4. The system extracts text, splits into ~1000-char chunks, generates embeddings, and stores in ChromaDB
-
-### 2. Ask Research Questions
-
-```
-"Compare mechanical vs. chemical biomass pretreatment methods"
-```
-
-The agent will:
-- 🔍 Search your uploaded papers for methodology sections
-- 📚 Query Semantic Scholar for citation data on key papers
-- 🌐 Optionally web-search for current industry standards
-- ✍️ Synthesize everything into a comprehensive, cited answer
-
-### 3. Manage Sessions
-
-- Click **➕ New Chat** to start fresh
-- Switch between sessions in the sidebar
-- Delete sessions with the 🗑️ icon
-- Full history persisted across page reloads
-
----
-
-## 🔧 Troubleshooting
-
-| Issue | Solution |
-|---|---|
-| ChromaDB error on Python 3.14 | The included `_compat.py` patches this automatically — run via `backend.main` |
-| "Cannot reach backend" | Make sure backend is running on port 8000 before starting frontend |
-| Chat returns errors | Verify `OPENAI_API_KEY` is valid with sufficient credits |
-| Web search unavailable | Set `SERPAPI_API_KEY` in `.env` (optional feature) |
-
-
-
+| ReAct.pdf | Yao et al., [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629) |
+| Chain_of_Thought_Prompting.pdf | Wei et al., [Chain-of-Thought Prompting Elicits Reasoning in Large Language Models](https://arxiv.org/abs/2201.11903) |
+| Tree_of_Thoughts.pdf | Yao et al., [Tree of Thoughts: Deliberate Problem Solving with Large Language Models](https://arxiv.org/abs/2305.10601) |
+| Reflexion.pdf | Shinn et al., [Reflexion: Language Agents with Verbal Reinforcement Learning](https://arxiv.org/abs/2303.11366) |
+| Self_RAG.pdf | Asai et al., [Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection](https://arxiv.org/abs/2310.11511) |
