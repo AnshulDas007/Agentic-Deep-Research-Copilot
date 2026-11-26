@@ -10,7 +10,7 @@ A student reading unfamiliar papers wants to find the passage behind a claim and
 |---|---|
 | Explore a paper immediately | Demo startup prepares the five named papers. Every paper has a positive vector count matching its SQLite record before the API serves traffic. |
 | Check a claim | A paper search returns up to five passages with filenames and one-based PDF pages. The answer cites supporting evidence or reports insufficient evidence. |
-| Inspect the evidence | Expand an answer to read the excerpts that the tool returned. Each demo passage opens its source PDF at that page. Reopening a conversation preserves its evidence. |
+| Inspect the evidence | Expand an answer to read the excerpts that the tool returned. Selecting a demo passage’s page link opens the same one-based page in the source PDF. Reopening a conversation preserves its evidence. |
 | Browse the library | Filter indexed papers by filename, open demo originals, or upload a PDF in personal mode. |
 | Ask a follow-up | The next question uses recent messages from the active session. Switching chats changes the history supplied to the model. |
 | Find related work | The agent can search Semantic Scholar and report temporary unavailability when the service throttles requests. |
