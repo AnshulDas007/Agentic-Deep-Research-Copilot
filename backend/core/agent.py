@@ -11,16 +11,19 @@ the 'tools' node; otherwise → END.
 
 from __future__ import annotations
 
+import logging
+import os
 from typing import Annotated, Sequence, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
+from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, StateGraph
 from langgraph.prebuilt import ToolNode
 
 from backend.core.prompts import SYSTEM_PROMPT
+from backend.core.providers import get_llm
 from backend.core.tools import ALL_TOOLS
-from backend.database.relational_db import add_message, get_messages
+from backend.database.relational_db import save_turn, get_messages
 
 
 # ── State schema ────────────────────────────────────────────────────────────
@@ -36,15 +39,40 @@ class AgentState(TypedDict):
 
 # ── LLM ─────────────────────────────────────────────────────────────────────
 
-_llm = ChatOpenAI(model="gpt-4o", temperature=0.2, streaming=True)
+_llm = get_llm()
 _llm_with_tools = _llm.bind_tools(ALL_TOOLS)
+
+
+# Upper bound on graph steps per question (each agent turn and each tool turn
+# counts as one step). Keeps one question from looping and burning free quota.
+_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "8"))
+_log = logging.getLogger(__name__)
+
+
+def _as_text(content) -> str:
+    """Some providers return a list of content blocks instead of a string."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type") == "text":
+                parts.append(block.get("text", ""))
+        return "".join(parts)
+    return str(content)
 
 
 # ── Graph nodes ─────────────────────────────────────────────────────────────
 
 async def agent_node(state: AgentState) -> dict:
     """Call the LLM with the current messages."""
-    response = await _llm_with_tools.ainvoke(state["messages"])
+    messages = state["messages"]
+    # Persisted history contains only final answers, so tool requests belong to this turn.
+    rounds = sum(1 for msg in messages if isinstance(msg, AIMessage) and msg.tool_calls)
+    model = _llm if rounds >= 2 else _llm_with_tools
+    response = await model.ainvoke(messages)
     return {"messages": [response]}
 
 
@@ -97,7 +125,7 @@ async def run_agent(query: str, session_id: str) -> str:
     5. Return the final assistant response text.
     """
     # Load history
-    db_messages = await get_messages(session_id)
+    db_messages = await get_messages(session_id, limit=6)
     history: list[BaseMessage] = [SystemMessage(content=SYSTEM_PROMPT)]
     for m in db_messages:
         if m.role == "user":
@@ -108,19 +136,32 @@ async def run_agent(query: str, session_id: str) -> str:
     # Append new user message
     history.append(HumanMessage(content=query))
 
-    # Run the graph
-    result = await _compiled_graph.ainvoke({"messages": history})
+    # Run the graph (bounded)
+    assistant_reply = ""
+    try:
+        result = await _compiled_graph.ainvoke(
+            {"messages": history},
+            config={"recursion_limit": _MAX_STEPS},
+        )
+    except GraphRecursionError:
+        _log.warning("Agent hit the step limit (%s) for session %s", _MAX_STEPS, session_id)
+        result = None
+        assistant_reply = (
+            "I reached my step limit before finishing this question. "
+            "Try a narrower question, or ask about one paper at a time."
+        )
 
     # Extract final assistant reply
-    final_messages = result["messages"]
-    assistant_reply = ""
-    for msg in reversed(final_messages):
-        if isinstance(msg, AIMessage) and not msg.tool_calls:
-            assistant_reply = msg.content
-            break
+    if result is not None:
+        for msg in reversed(result["messages"][len(history):]):
+            if isinstance(msg, AIMessage) and not msg.tool_calls:
+                assistant_reply = _as_text(msg.content)
+                break
+
+    if not assistant_reply.strip():
+        raise ValueError("Model returned an empty answer.")
 
     # Persist to database
-    await add_message(session_id, "user", query)
-    await add_message(session_id, "assistant", assistant_reply)
+    await save_turn(session_id, query, assistant_reply)
 
     return assistant_reply
