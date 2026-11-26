@@ -9,13 +9,11 @@ import backend._compat  # noqa: F401
 
 from contextlib import asynccontextmanager
 
-from dotenv import load_dotenv
+import os
 
-# Load .env BEFORE any other imports that read env vars
-load_dotenv()
+from backend import settings  # configure paths before storage imports
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.routes import router
 from backend.database.relational_db import init_db
@@ -26,6 +24,9 @@ async def lifespan(app: FastAPI):
     """Startup / shutdown lifecycle hook."""
     # ── Startup ──
     await init_db()
+    if os.getenv("DEMO_MODE") == "1":
+        from backend.ingestion.demo import verify_corpus
+        await verify_corpus()
     yield
     # ── Shutdown ──
     # (nothing to tear down for now)
@@ -38,15 +39,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# ── CORS (allow Streamlit frontend) ────────────────────────────────────────
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 # ── Register routes ────────────────────────────────────────────────────────
 app.include_router(router)
 
@@ -55,6 +47,7 @@ app.include_router(router)
 async def root():
     return {
         "service": "Agentic Deep-Research Copilot API",
+        "demo": os.getenv("DEMO_MODE") == "1",
         "docs": "/docs",
         "status": "running",
     }
