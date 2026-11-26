@@ -1,21 +1,18 @@
 [data-testid="stMainBlockContainer"] {max-width: 65rem; padding-top: 4.75rem;}
 [data-testid="stSidebar"] {border-right: 1px solid var(--st-border-color);}
 [data-testid="stSidebarUserContent"] {padding-top: 1rem;}
-[data-testid="stSidebar"] button[kind="primary"] {color:#14251e; background:#94ceb2;}
-[data-testid="stSidebar"] button[kind="primary"]:hover {background:#acdfc5;}
+[data-testid="stSidebar"] button[kind="primary"] {color:#080808; background:var(--st-primary-color, #ff304b);}
+[data-testid="stSidebar"] button[kind="primary"]:hover {background:#ff6177;}
 .notebook-brand {display:flex; align-items:center; gap:.65rem; font-size:1.18rem; font-weight:650; margin-bottom:1.2rem;}
-.notebook-mark {display:inline-block; background:#416f5c; width:1.9rem; height:2rem; border-radius:2px 6px 6px 2px; position:relative;}
-.notebook-mark::before,.notebook-mark::after {content:"";position:absolute;left:.4rem;right:.35rem;height:1px;background:#e5f0df;top:.6rem;transform:rotate(-10deg);}
+.notebook-mark {display:inline-block; background:var(--st-primary-color, #ff304b); width:1.9rem; height:2rem; border-radius:2px 6px 6px 2px; position:relative;}
+.notebook-mark::before,.notebook-mark::after {content:"";position:absolute;left:.4rem;right:.35rem;height:1px;background:#080808;top:.6rem;transform:rotate(-10deg);}
 .notebook-mark::after {top:1rem;}
 h1 {font-weight:500 !important;letter-spacing:-.045em;line-height:1.05 !important;}
 .st-key-notebook_intro h1,.st-key-library_intro h1 {font-size:clamp(2.4rem,5vw,4.3rem);}
 .st-key-notebook_intro p,.st-key-library_intro p {font-size:1.05rem;}
-.paper-cover {height:8.4rem; overflow:hidden; display:flex; align-items:flex-start; justify-content:center; border-radius:6px;}
-.paper-cover img {display:block; width:59%; margin-top:.9rem; border:1px solid #8a9990; box-shadow:0 3px 10px #050b085e; transform:rotate(-5deg); filter:brightness(.85);}
-.cover-0 {background:#304a3f;}
-.cover-1 {background:#504137;}
+.paper-cover {height:8.4rem; overflow:hidden; display:flex; align-items:flex-start; justify-content:center; border-radius:6px; background:linear-gradient(145deg,#303030,#191919); border-bottom:2px solid var(--st-primary-color, #ff304b);}
+.paper-cover img {display:block; width:59%; margin-top:.9rem; border:1px solid #888; box-shadow:0 3px 10px #0009; transform:rotate(-5deg); filter:grayscale(1) brightness(.84);}
 .cover-1 img {transform:rotate(4deg);}
-.cover-2 {background:#304651;}
 .st-key-paper_cards h3 {font-size:1.45rem; letter-spacing:-.025em; margin:0;}
 [data-testid="stChatMessage"] {border-radius:.65rem;}
 @media(max-width:640px) {
