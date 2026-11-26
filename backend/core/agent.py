@@ -15,7 +15,7 @@ import logging
 import os
 from typing import Annotated, Sequence, TypedDict
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, StateGraph
 from langgraph.prebuilt import ToolNode
@@ -152,8 +152,15 @@ async def run_agent(query: str, session_id: str) -> str:
         )
 
     # Extract final assistant reply
+    passages = {}
     if result is not None:
-        for msg in reversed(result["messages"][len(history):]):
+        turn = result["messages"][len(history):]
+        for msg in turn:
+            if isinstance(msg, ToolMessage) and msg.name == "search_knowledge_base":
+                for passage in msg.artifact or []:
+                    key = (passage["filename"], passage["page"], passage["text"])
+                    passages[key] = passage
+        for msg in reversed(turn):
             if isinstance(msg, AIMessage) and not msg.tool_calls:
                 assistant_reply = _as_text(msg.content)
                 break
@@ -162,6 +169,6 @@ async def run_agent(query: str, session_id: str) -> str:
         raise ValueError("Model returned an empty answer.")
 
     # Persist to database
-    await save_turn(session_id, query, assistant_reply)
+    await save_turn(session_id, query, assistant_reply, list(passages.values()))
 
     return assistant_reply
