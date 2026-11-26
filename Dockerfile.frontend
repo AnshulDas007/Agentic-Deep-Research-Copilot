@@ -2,6 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements-frontend.txt .
 RUN pip install --no-cache-dir -r requirements-frontend.txt && useradd --create-home copilot
+COPY .streamlit/config.toml .streamlit/config.toml
 COPY frontend frontend
 USER copilot
 EXPOSE 8501
