@@ -2,7 +2,7 @@
 
 Ask a question about a research paper, follow up in the same chat, and check the cited PDF page. The app uses Gemini to choose tools and write answers. It embeds the papers and searches them on the host CPU. The demo includes five papers on language-model reasoning and retrieval.
 
-Try **“Which two kinds of steps does ReAct interleave? Cite the PDF page.”** Then ask **“How do observations affect the next step?”** Compare the answer with the original paper. Page numbers count from the first page of the PDF.
+Try **“Which two kinds of steps does ReAct interleave? Cite the PDF page.”** Then ask **“How do observations affect the next step?”** Expand **Retrieved passages** and open a cited page to check the answer. Page 1 is the first page in the PDF viewer, including any cover sheet.
 
 ![Black and neon-red research notebook with three starter papers and the question composer](docs/notebook.webp)
 
