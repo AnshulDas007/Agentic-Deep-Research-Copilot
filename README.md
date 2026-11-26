@@ -4,6 +4,8 @@ Ask a question about a research paper, follow up in the same chat, and check the
 
 Try **“Which two kinds of steps does ReAct interleave? Cite the PDF page.”** Then ask **“How do observations affect the next step?”** Compare the answer with the original paper. Page numbers count from the first page of the PDF.
 
+![Research notebook with three starter papers and the question composer](docs/notebook.webp)
+
 ## Run the demo locally
 
 Use Python 3.12 and a Google AI Studio project with access to a tool-capable model. The tested model is `gemini-3.5-flash-lite`. Check your project's billing tier and available quota before using a key for a public app. [Google AI Studio](https://aistudio.google.com/) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing)
@@ -36,13 +38,13 @@ python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 python -m streamlit run frontend/app.py --server.address 127.0.0.1
 ```
 
-Select **New Chat**, upload a text-based PDF up to 10 MiB, and choose **Process & Index PDF**. Personal mode starts with its own empty library. To seed it with the demo papers too, run `python scripts/ingest_demo.py` before starting the servers. Scanned pages need a text layer. API documentation is available at `http://127.0.0.1:8000/docs`.
+Open **Library → Add a PDF**, upload a text-based PDF up to 10 MiB, and select **Index paper**. Switch to **Notebook** to ask a question. Personal mode starts with its own empty library. To seed it with the demo papers too, run `python scripts/ingest_demo.py` before starting the servers. Scanned pages need a text layer. API documentation is available at `http://127.0.0.1:8000/docs`.
 
 ## Where the answer comes from
 
 1. FastAPI checks the chat owner and demo limits. SQLite returns the six most recent chat messages.
 2. The LangGraph agent asks Gemini whether it needs a tool. For indexed papers, the search tool encodes the question and retrieves five passages from Chroma, each tagged with a filename and PDF page.
-3. Gemini receives the passages and can request another tool or answer. The API saves the completed question and answer together. The visitor can check the cited page against the original PDF.
+3. Gemini receives the passages and can request another tool or answer. The API saves the completed question and answer together. Expand **Retrieved passages** under the answer to read the exact excerpts the agent saw. In demo mode each passage links to its original PDF page. Conversations take their title from the first question.
 
 Academic searches send search terms to Semantic Scholar. Questions, recent history and selected passages go to Google. A public visitor gets temporary access to their own chats. Uploads and SerpAPI web search are disabled in that mode. The API limits a visit to five questions by default, an instance to 30 per UTC day and concurrent demo questions to two. A new browser session gets a new visit, and restarting the API resets its in-memory quota. A question can require multiple model calls.
 
@@ -67,7 +69,7 @@ All ten offline tests passed. In a three-turn Streamlit test with the configured
 
 ## Demo sources
 
-The app downloads the authors’ PDFs from arXiv and splits their text for retrieval. All five selected versions carry [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source pages list all authors and link to the PDFs.
+The app downloads the authors’ PDFs from arXiv and splits their text for retrieval. All five selected versions carry [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source pages list all authors and link to the PDFs. The three notebook previews are reduced images of the corresponding first pages, displayed with a crop.
 
 | Citation filename | Paper |
 |---|---|
