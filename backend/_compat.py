@@ -1,5 +1,5 @@
 """
-Compatibility patch for ChromaDB on Python 3.14.
+Compatibility patches for ChromaDB (old SQLite, Python 3.14).
 
 ChromaDB's Settings class uses pydantic.v1.BaseSettings which fails to
 infer types for fields without annotations on Python 3.14+. This patch
@@ -12,6 +12,18 @@ This module MUST be imported before `import chromadb`.
 from __future__ import annotations
 
 import sys
+
+# ChromaDB needs SQLite >= 3.35. Some hosts (Streamlit Community Cloud among
+# them) ship an older one. If so, use the bundled pysqlite3-binary instead.
+try:
+    import sqlite3 as _sqlite3
+
+    if _sqlite3.sqlite_version_info < (3, 35, 0):
+        import pysqlite3  # type: ignore
+
+        sys.modules["sqlite3"] = pysqlite3
+except ImportError:
+    pass
 
 if sys.version_info >= (3, 14):
     try:
