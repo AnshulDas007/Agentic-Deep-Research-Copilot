@@ -4,14 +4,14 @@ Ask a question about a research paper, follow up in the same chat, and check the
 
 Try **“Which two kinds of steps does ReAct interleave? Cite the PDF page.”** Then ask **“How do observations affect the next step?”** Compare the answer with the original paper. Page numbers count from the first page of the PDF.
 
-![Research notebook with three starter papers and the question composer](docs/notebook.webp)
+![Black and neon-red research notebook with three starter papers and the question composer](docs/notebook.webp)
 
 ## Run the demo locally
 
 Use Python 3.12 and a Google AI Studio project with access to a tool-capable model. The tested model is `gemini-3.5-flash-lite`. Check your project's billing tier and available quota before using a key for a public app. [Google AI Studio](https://aistudio.google.com/) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing)
 
 ```bash
-git clone --branch deployment https://github.com/AnshulDas007/Agentic-Deep-Research-Copilot.git
+git clone https://github.com/AnshulDas007/Agentic-Deep-Research-Copilot.git
 cd Agentic-Deep-Research-Copilot
 python3.12 -m venv .venv
 source .venv/bin/activate
