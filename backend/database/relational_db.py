@@ -13,7 +13,7 @@ import os
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, delete, select
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, delete, event, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, relationship
 
@@ -22,6 +22,14 @@ _DB_PATH = os.getenv("SQLITE_DB_PATH", "data/app.db")
 _DB_URL = f"sqlite+aiosqlite:///{_DB_PATH}"
 
 engine = create_async_engine(_DB_URL, echo=False)
+# SQLite requires enabling foreign keys on every connection.
+@event.listens_for(engine.sync_engine, "connect")
+def _enable_foreign_keys(connection, _record):
+    cursor = connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
 async_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
@@ -53,6 +61,13 @@ class ChatSession(Base):
         cascade="all, delete-orphan",
         order_by="ChatMessage.timestamp",
     )
+
+
+class SessionOwner(Base):
+    __tablename__ = "session_owners"
+
+    session_id = Column(String, ForeignKey("chat_sessions.id"), primary_key=True)
+    token_hash = Column(String, nullable=False)
 
 
 class ChatMessage(Base):
@@ -87,10 +102,13 @@ async def init_db() -> None:
 
 # ── CRUD helpers ────────────────────────────────────────────────────────────
 
-async def create_session(title: str = "New Chat") -> ChatSession:
+async def create_session(title: str = "New Chat", owner: str | None = None) -> ChatSession:
     async with async_session_factory() as session:
         chat = ChatSession(id=_uuid(), title=title)
         session.add(chat)
+        if owner:
+            await session.flush()
+            session.add(SessionOwner(session_id=chat.id, token_hash=owner))
         await session.commit()
         await session.refresh(chat)
         return chat
@@ -104,31 +122,38 @@ async def list_sessions() -> list[ChatSession]:
         return list(result.scalars().all())
 
 
+async def can_access(session_id: str, owner: str | None) -> bool:
+    async with async_session_factory() as session:
+        if owner is None:
+            return await session.get(ChatSession, session_id) is not None
+        saved = await session.get(SessionOwner, session_id)
+        return saved is not None and saved.token_hash == owner
+
+
 async def delete_session(session_id: str) -> None:
     async with async_session_factory() as session:
+        await session.execute(delete(ChatMessage).where(ChatMessage.session_id == session_id))
+        await session.execute(delete(SessionOwner).where(SessionOwner.session_id == session_id))
         await session.execute(
             delete(ChatSession).where(ChatSession.id == session_id)
         )
         await session.commit()
 
 
-async def add_message(session_id: str, role: str, content: str) -> ChatMessage:
+async def save_turn(session_id: str, question: str, answer: str) -> None:
     async with async_session_factory() as session:
-        msg = ChatMessage(session_id=session_id, role=role, content=content)
-        session.add(msg)
+        session.add_all([
+            ChatMessage(session_id=session_id, role="user", content=question),
+            ChatMessage(session_id=session_id, role="assistant", content=answer),
+        ])
         await session.commit()
-        await session.refresh(msg)
-        return msg
 
 
-async def get_messages(session_id: str) -> list[ChatMessage]:
+async def get_messages(session_id: str, limit: int | None = None) -> list[ChatMessage]:
     async with async_session_factory() as session:
-        result = await session.execute(
-            select(ChatMessage)
-            .where(ChatMessage.session_id == session_id)
-            .order_by(ChatMessage.timestamp)
-        )
-        return list(result.scalars().all())
+        query = select(ChatMessage).where(ChatMessage.session_id == session_id)
+        result = await session.scalars(query.order_by(ChatMessage.id.desc()).limit(limit))
+        return list(reversed(result.all()))
 
 
 async def add_document(filename: str, chunk_count: int) -> Document:
