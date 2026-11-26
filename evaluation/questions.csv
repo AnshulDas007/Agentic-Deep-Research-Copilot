@@ -1,0 +1,11 @@
+id,category,question,expected_source,expected_answer
+1,direct,Which two kinds of steps does ReAct interleave?,ReAct.pdf,Reasoning traces and actions.
+2,direct,What do reflection tokens do in Self-RAG?,Self_RAG.pdf,Guide retrieval and critique generated output.
+3,direct,How does Reflexion store feedback between trials?,Reflexion.pdf,Verbal reflections are stored in episodic memory.
+4,conceptual,Why might Tree of Thoughts backtrack during search?,Tree_of_Thoughts.pdf,An evaluated intermediate thought can lead to a dead end.
+5,conceptual,What do worked intermediate steps demonstrate in chain-of-thought prompting?,Chain_of_Thought_Prompting.pdf,Examples guide the model to generate reasoning before its answer.
+6,cross-paper,How does ReAct extend chain-of-thought prompting?,ReAct.pdf|Chain_of_Thought_Prompting.pdf,It interleaves reasoning with actions that gather external evidence.
+7,cross-paper,Compare Tree of Thoughts search with Reflexion feedback.,Tree_of_Thoughts.pdf|Reflexion.pdf,One searches branching reasoning paths and the other uses verbal memory across trials.
+8,academic,Find the authors and publication year of ReAct via Semantic Scholar.,,Verify returned title and year against the paper record or report search unavailable.
+9,follow-up,Following question 1 how do observations affect the next step?,ReAct.pdf,Reuse the previous turn and explain how observations inform reasoning.
+10,unanswerable,Using only the indexed papers what is my personal library card number?,,State that the papers contain no such evidence.
