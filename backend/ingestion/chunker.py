@@ -1,8 +1,8 @@
 """
 Chunker — Semantic text splitting & embedding generation.
 
-Splits extracted PDF text into overlapping chunks, generates embeddings via
-OpenAI, and stores everything in ChromaDB + SQLite.
+Splits extracted PDF text into overlapping chunks, generates embeddings with
+the configured embedding model (see providers.py), and stores everything in ChromaDB + SQLite.
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ import uuid
 from typing import Any
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_openai import OpenAIEmbeddings
 
+from backend.core.providers import get_embeddings
 from backend.database import vector_db
 from backend.database.relational_db import add_document
 from backend.ingestion.document_loader import PageContent
@@ -24,9 +24,6 @@ _splitter = RecursiveCharacterTextSplitter(
     length_function=len,
     separators=["\n\n", "\n", ". ", " ", ""],
 )
-
-# ── Embeddings model ───────────────────────────────────────────────────────
-_embeddings_model = OpenAIEmbeddings(model="text-embedding-3-small")
 
 
 async def chunk_and_store(
@@ -59,7 +56,7 @@ async def chunk_and_store(
         return 0
 
     # Generate embeddings in batch
-    embeddings = await _embeddings_model.aembed_documents(all_chunks)
+    embeddings = await get_embeddings().aembed_documents(all_chunks)
 
     # Generate unique IDs
     ids = [str(uuid.uuid4()) for _ in all_chunks]
@@ -73,6 +70,10 @@ async def chunk_and_store(
     )
 
     # Record in SQLite
-    await add_document(filename=filename, chunk_count=len(all_chunks))
+    try:
+        await add_document(filename=filename, chunk_count=len(all_chunks))
+    except Exception:
+        vector_db.get_or_create_collection().delete(ids=ids)
+        raise
 
     return len(all_chunks)
