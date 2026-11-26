@@ -150,7 +150,17 @@ def test_agent_uses_tool_and_bounded_history(api, monkeypatch):
     assert first[1].content == "Question 2"
     assert isinstance(second[-1], ToolMessage)
     assert "paper.pdf, p.1" in second[-1].content
-    assert asyncio.run(relational_db.get_messages(sid))[-1].content == response.json()["answer"]
+    path = f"/api/sessions/{sid}/messages"
+    saved = api.get(path, headers=A).json()
+    assert saved[-1]["content"] == response.json()["answer"]
+    assert saved[-1]["passages"] == [{"filename": "paper.pdf", "page": 1, "text": "passage"}]
+    assert saved[0]["passages"] == []
+    assert api.get(path, headers=B).status_code == 404
+    assert api.delete(f"/api/sessions/{sid}", headers=A).status_code == 200
+    async def deleted_evidence():
+        async with relational_db.async_session_factory() as db:
+            return await db.get(relational_db.MessageEvidence, saved[-1]["id"])
+    assert asyncio.run(deleted_evidence()) is None
 
 
 def test_demo_rejects_unexpected_documents(monkeypatch):
