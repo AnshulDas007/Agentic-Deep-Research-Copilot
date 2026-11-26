@@ -8,6 +8,7 @@ Layout:
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -18,13 +19,13 @@ if _PROJECT_ROOT not in sys.path:
 
 import streamlit as st
 
-from frontend import api_client
-from frontend.components import (
-    render_chat_messages,
-    render_documents_list,
-    render_file_uploader,
-    render_session_sidebar,
-)
+from frontend import bootstrap
+
+EXAMPLE_QUESTIONS = [
+    "What problem does ReAct solve, and how does it differ from chain-of-thought prompting?",
+    "How does Self-RAG decide when to retrieve, and what does it add over standard RAG?",
+    "Compare Reflexion and Tree of Thoughts: what does each one improve in LLM reasoning?",
+]
 
 # ── Page Config ─────────────────────────────────────────────────────────────
 
@@ -33,6 +34,17 @@ st.set_page_config(
     page_icon="🔬",
     layout="wide",
     initial_sidebar_state="expanded",
+)
+
+# Start the embedded backend / load settings (no-op for local two-terminal runs)
+bootstrap.init()
+
+from frontend import api_client
+from frontend.components import (
+    render_chat_messages,
+    render_documents_list,
+    render_file_uploader,
+    render_session_sidebar,
 )
 
 # ── Premium CSS ─────────────────────────────────────────────────────────────
@@ -319,7 +331,7 @@ render_documents_list()
 
 st.markdown('<p class="main-header">Research Copilot</p>', unsafe_allow_html=True)
 st.markdown(
-    '<p class="sub-header">Upload papers, ask questions, and let the AI agent research for you.</p>',
+    '<p class="sub-header">Ask about the papers in the knowledge base and check the cited pages.</p>',
     unsafe_allow_html=True,
 )
 
@@ -360,7 +372,8 @@ if not active_session:
 try:
     messages = api_client.get_messages(active_session)
 except Exception:
-    messages = []
+    st.warning("This chat could not be loaded. Select New Chat or try again when the API is available.")
+    st.stop()
 
 if not messages:
     st.markdown(
@@ -370,18 +383,45 @@ if not messages:
             <div class="onboarding-title">Start the conversation</div>
             <div class="onboarding-desc">
                 Ask a research question below. The AI agent will search your knowledge base,
-                academic databases, and the web to find answers.
+                and academic databases to find answers.
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
+    if os.getenv("DEMO_MODE") == "1":
+        st.markdown("**Try one of these:**")
+        for _q in EXAMPLE_QUESTIONS:
+            if st.button(_q, key=f"ex_{_q[:20]}", use_container_width=True):
+                st.session_state["pending_prompt"] = _q
+                st.rerun()
 else:
     render_chat_messages(messages)
 
 # ── Chat Input ──────────────────────────────────────────────────────────────
 
-if prompt := st.chat_input("Ask a research question…"):
+_DEMO = os.getenv("DEMO_MODE") == "1"
+_MAX_CHARS = 500
+_MAX_QUESTIONS = int(os.getenv("MAX_QUESTIONS_PER_VISITOR", "5"))
+
+if _DEMO:
+    st.caption("Demo chats are temporary. Questions and retrieved passages go to Google Gemini. Academic searches may go to Semantic Scholar. Use public information only.")
+
+prompt = st.chat_input("Ask a research question…")
+if not prompt and st.session_state.get("pending_prompt"):
+    prompt = st.session_state.pop("pending_prompt")
+
+if prompt and _DEMO:
+    if len(prompt) > _MAX_CHARS:
+        st.warning(f"Please keep questions under {_MAX_CHARS} characters.")
+        st.stop()
+    _used = st.session_state.get("question_count", 0)
+    if _used >= _MAX_QUESTIONS:
+        st.info("You have reached the demo limit for this visit. See the README to run it yourself.")
+        st.stop()
+    st.session_state["question_count"] = _used + 1
+
+if prompt:
     # Show user message immediately
     with st.chat_message("user", avatar="🧑‍🔬"):
         st.markdown(prompt)
