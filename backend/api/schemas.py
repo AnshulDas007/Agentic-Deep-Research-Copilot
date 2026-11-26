@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 # ── Chat ────────────────────────────────────────────────────────────────────
 
 class ChatRequest(BaseModel):
-    query: str = Field(..., min_length=1, description="The user's question or message.")
+    query: str = Field(..., min_length=1, max_length=2000, description="The user's question or message.")
     session_id: str = Field(..., description="ID of the chat session.")
 
 
