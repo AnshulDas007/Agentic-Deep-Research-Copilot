@@ -21,3 +21,11 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+
+.env.*
+!.env.example
+.streamlit/secrets.toml
+.deploy-test*/
+demo_docs/
+PROGRESS_TRACKER.md
+.pytest_cache/
