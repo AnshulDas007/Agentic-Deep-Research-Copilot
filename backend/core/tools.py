@@ -12,11 +12,9 @@ from __future__ import annotations
 import os
 import httpx
 from langchain_core.tools import tool
-from langchain_openai import OpenAIEmbeddings
 
+from backend.core.providers import get_embeddings
 from backend.database.vector_db import similarity_search
-
-_embeddings_model = OpenAIEmbeddings(model="text-embedding-3-small")
 
 
 # ── 1. Knowledge-Base Search ───────────────────────────────────────────────
@@ -30,7 +28,7 @@ async def search_knowledge_base(query: str) -> str:
     Returns the top-5 most semantically similar text chunks along with their
     source filename and page number.
     """
-    embedding = await _embeddings_model.aembed_query(query)
+    embedding = await get_embeddings().aembed_query(query)
     results = similarity_search(query_embedding=embedding, k=5)
 
     if not results["documents"] or not results["documents"][0]:
@@ -73,11 +71,14 @@ async def search_semantic_scholar(query: str) -> str:
     if api_key:
         headers["x-api-key"] = api_key
 
-    async with httpx.AsyncClient(timeout=15) as client:
-        resp = await client.get(url, params=params, headers=headers)
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(url, params=params, headers=headers)
+    except httpx.RequestError:
+        return "Semantic Scholar is unavailable. Use indexed papers or try again later."
 
     if resp.status_code != 200:
-        return f"Semantic Scholar API error (HTTP {resp.status_code}): {resp.text[:300]}"
+        return f"Semantic Scholar is unavailable (HTTP {resp.status_code}). Do not retry this turn."
 
     data = resp.json()
     papers = data.get("data", [])
@@ -144,4 +145,7 @@ async def web_search(query: str) -> str:
 
 
 # ── All tools list (used by the agent) ─────────────────────────────────────
-ALL_TOOLS = [search_knowledge_base, search_semantic_scholar, web_search]
+ALL_TOOLS = [search_knowledge_base, search_semantic_scholar]
+if os.getenv("DEMO_MODE") != "1" and os.getenv("SERPAPI_API_KEY"):
+    # Only offer web search when a key exists, so the agent never calls a dead tool.
+    ALL_TOOLS.append(web_search)
