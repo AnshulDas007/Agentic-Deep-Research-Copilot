@@ -36,11 +36,18 @@ class SessionInfo(BaseModel):
     created_at: datetime
 
 
+class Passage(BaseModel):
+    filename: str
+    page: int
+    text: str
+
+
 class MessageInfo(BaseModel):
     id: int
     role: str
     content: str
     timestamp: datetime
+    passages: list[Passage] = Field(default_factory=list)
 
 
 class SessionCreateRequest(BaseModel):
