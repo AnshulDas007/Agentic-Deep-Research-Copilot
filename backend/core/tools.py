@@ -19,8 +19,8 @@ from backend.database.vector_db import similarity_search
 
 # ── 1. Knowledge-Base Search ───────────────────────────────────────────────
 
-@tool
-async def search_knowledge_base(query: str) -> str:
+@tool(response_format="content_and_artifact")
+async def search_knowledge_base(query: str) -> tuple[str, list[dict]]:
     """
     Search the local knowledge base of uploaded research papers.
 
@@ -32,9 +32,10 @@ async def search_knowledge_base(query: str) -> str:
     results = similarity_search(query_embedding=embedding, k=5)
 
     if not results["documents"] or not results["documents"][0]:
-        return "No relevant passages found in the knowledge base."
+        return "No relevant passages found in the knowledge base.", []
 
     formatted: list[str] = []
+    passages = []
     for doc, meta, dist in zip(
         results["documents"][0],
         results["metadatas"][0],
@@ -42,11 +43,13 @@ async def search_knowledge_base(query: str) -> str:
     ):
         source = meta.get("source", "unknown")
         page = meta.get("page", "?")
+        if isinstance(page, int) and page > 0:
+            passages.append({"filename": source, "page": page, "text": doc})
         formatted.append(
             f"**[{source}, p.{page}]** (similarity: {1 - dist:.2f})\n{doc}"
         )
 
-    return "\n\n---\n\n".join(formatted)
+    return "\n\n---\n\n".join(formatted), passages
 
 
 # ── 2. Semantic Scholar Search ─────────────────────────────────────────────
