@@ -13,9 +13,9 @@ import os
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, delete, event, select
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, Text, delete, event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, relationship
+from sqlalchemy.orm import DeclarativeBase, relationship, selectinload
 
 # ── Configuration ───────────────────────────────────────────────────────────
 _DB_PATH = os.getenv("SQLITE_DB_PATH", "data/app.db")
@@ -82,6 +82,17 @@ class ChatMessage(Base):
     session = relationship("ChatSession", back_populates="messages")
 
 
+    evidence = relationship("MessageEvidence", uselist=False)
+
+
+class MessageEvidence(Base):
+    """Optional retrieval snapshot. Earlier messages have no matching row."""
+    __tablename__ = "message_evidence"
+
+    message_id = Column(Integer, ForeignKey("chat_messages.id", ondelete="CASCADE"), primary_key=True)
+    passages = Column(JSON, nullable=False)
+
+
 class Document(Base):
     __tablename__ = "documents"
 
@@ -140,18 +151,24 @@ async def delete_session(session_id: str) -> None:
         await session.commit()
 
 
-async def save_turn(session_id: str, question: str, answer: str) -> None:
+async def save_turn(session_id: str, question: str, answer: str, passages: list | None = None) -> None:
     async with async_session_factory() as session:
-        session.add_all([
-            ChatMessage(session_id=session_id, role="user", content=question),
-            ChatMessage(session_id=session_id, role="assistant", content=answer),
-        ])
+        reply = ChatMessage(session_id=session_id, role="assistant", content=answer)
+        if passages:
+            reply.evidence = MessageEvidence(passages=passages)
+        session.add_all([ChatMessage(session_id=session_id, role="user", content=question), reply])
+        title = " ".join(question.split())[:64]
+        await session.execute(update(ChatSession).where(
+            ChatSession.id == session_id, ChatSession.title == "New Chat"
+        ).values(title=title or "New Chat"))
         await session.commit()
 
 
-async def get_messages(session_id: str, limit: int | None = None) -> list[ChatMessage]:
+async def get_messages(session_id: str, limit: int | None = None, *, with_evidence=False) -> list[ChatMessage]:
     async with async_session_factory() as session:
         query = select(ChatMessage).where(ChatMessage.session_id == session_id)
+        if with_evidence:
+            query = query.options(selectinload(ChatMessage.evidence))
         result = await session.scalars(query.order_by(ChatMessage.id.desc()).limit(limit))
         return list(reversed(result.all()))
 
