@@ -28,7 +28,7 @@ Code entry points are [API routes](backend/api/routes.py), [the graph](backend/c
 
 ## Follow a paper into the index
 
-The document loader extracts text page by page with pypdf. The recursive splitter creates passages of up to 1,000 characters with up to 200 characters of overlap. Each chunk retains its one-based page number. Both indexing and querying use the same local BGE model. Its 384-number vector represents the passage for similarity search.
+The document loader extracts text page by page with pypdf. The recursive splitter creates passages of up to 1,000 characters with up to 200 characters of overlap. Each chunk retains the source filename and one-based PDF page. The notebook uses that page number in the demo paper’s `#page=` link. Both indexing and querying use the same local BGE model. Its 384-number vector represents the passage for similarity search.
 
 Chroma stores the vectors, text, filename and page. SQLite stores the document summary, sessions, messages and ownership hashes. On startup the ingestion command compares every expected paper's SQLite count with its actual Chroma IDs. The Chroma collection records the embedding provider and model. A model change requires a fresh paired index and metadata database. [Ingestion](backend/ingestion/chunker.py) · [Index checks](backend/ingestion/demo.py) · [Storage](backend/database/vector_db.py)
 
