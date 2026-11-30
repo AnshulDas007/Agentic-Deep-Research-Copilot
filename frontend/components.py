@@ -1,6 +1,7 @@
 """Notebook navigation, paper library and per-answer evidence."""
 import base64
 from functools import lru_cache
+from html import escape
 from pathlib import Path
 
 import streamlit as st
@@ -13,6 +14,16 @@ FEATURED = {
     "Self_RAG.pdf": ("Self-RAG", "Asai et al.", "How does Self-RAG decide when to retrieve evidence?"),
     "Tree_of_Thoughts.pdf": ("Tree of Thoughts", "Yao et al.", "How does Tree of Thoughts explore different reasoning paths?"),
 }
+
+
+def open_upload():
+    st.session_state.workspace = "Library"
+    st.session_state.open_uploader = True
+
+
+def draft_question(filename):
+    st.session_state.workspace = "Notebook"
+    st.session_state.paper_draft = f"What are the main findings in {filename}? Cite the PDF pages."
 
 
 def create_chat():
@@ -84,7 +95,7 @@ def starter_cards(documents, disabled):
                 st.html(f'<div class="paper-cover cover-{i}"><img alt="" src="data:image/webp;base64,{cover_data(name)}"></div>')
                 st.subheader(title)
                 st.caption(author)
-                if st.button("Ask about this paper", key=f"paper_{name}", help=question, icon=":material/arrow_forward:",
+                if st.button(question, key=f"paper_{name}", icon=":material/arrow_forward:",
                              disabled=disabled, width="stretch"):
                     choice = question
     return choice
@@ -94,15 +105,19 @@ def library(documents, demo):
     with st.container(key="library_intro"):
         st.title("Paper library")
         st.write(f"{len(documents)} papers · {sum(d['chunk_count'] for d in documents):,} indexed passages")
+    if "indexed_notice" in st.session_state:
+        st.success(st.session_state.pop("indexed_notice"))
     if not demo:
-        with st.expander("Add a PDF", expanded=not documents):
-            upload = st.file_uploader("Select a text-based PDF", type=["pdf"], help="Maximum 10 MiB.")
+        show_upload = st.session_state.get("open_uploader", False) or not documents
+        with st.expander("Add a PDF", expanded=show_upload, icon=":material/upload_file:"):
+            upload = st.file_uploader("Select a text-based PDF", type=["pdf"], max_upload_size=10, help="Choose a PDF with selectable text.")
             if upload and st.button("Index paper"):
                 with st.spinner("Indexing paper…"):
-                    api_client.upload_pdf(upload.getvalue(), upload.name)
+                    result = api_client.upload_pdf(upload.getvalue(), upload.name)
+                st.session_state.pop("open_uploader", None)
+                st.session_state.indexed_notice = f"Paper added to the library · {result['chunk_count']} passages indexed."
                 st.rerun()
     if not documents:
-        st.info("The library is empty.")
         return
     search = st.text_input("Filter papers", placeholder="Find a paper by filename", icon=":material/search:")
     found = [d for d in documents if search.casefold() in d["filename"].replace("_", " ").casefold()
@@ -110,24 +125,35 @@ def library(documents, demo):
     if not found:
         st.info("No papers match that filename.")
     for doc in sorted(found, key=lambda d: d["filename"].casefold()):
-        with st.container(border=True):
-            st.text(doc["filename"])
+        name = doc["filename"]
+        with st.container(border=True, key=f"library_row_{doc['id']}"):
+            st.html(f'<div class="paper-filename">{escape(name)}</div>')
             st.caption(f"{doc['chunk_count']} indexed passages")
-            if doc.get("arxiv_id"):
-                st.link_button("Open paper", f"https://arxiv.org/pdf/{doc['arxiv_id']}", icon=":material/open_in_new:")
+            with st.container(horizontal=True, gap="small"):
+                st.button("Ask about paper", key=f"draft_{doc['id']}", icon=":material/chat:",
+                          on_click=draft_question, args=(name,))
+                if doc.get("arxiv_id"):
+                    st.link_button("Open PDF", f"https://arxiv.org/pdf/{doc['arxiv_id']}",
+                                   icon=":material/open_in_new:")
 
 
 def render_message(message, paper_ids):
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
         passages = message.get("passages", [])
-        if passages:
-            with st.expander(f"Retrieved passages ({len(passages)})", icon=":material/menu_book:"):
-                for i, passage in enumerate(passages):
-                    name, page = passage["filename"], passage["page"]
-                    if i:
-                        st.divider()
-                    st.text(f"{name} · p. {page}")
-                    st.text(passage["text"])
-                    if name in paper_ids:
-                        st.link_button(f"Read PDF page {page}", f"https://arxiv.org/pdf/{paper_ids[name]}#page={page}")
+        if not passages:
+            return
+        with st.expander(f"Retrieved passages ({len(passages)})", icon=":material/menu_book:"):
+            rows = []
+            for i, source in enumerate(passages, start=1):
+                name, page = source["filename"], source["page"]
+                link = ""
+                if name in paper_ids:
+                    url = f"https://arxiv.org/pdf/{paper_ids[name]}#page={page}"
+                    link = f'<a href="{escape(url)}" target="_blank" rel="noopener noreferrer">Read PDF page {page}</a>'
+                rows.append(
+                    f'<details class="source-excerpt" name="passages-{message["id"]}"'
+                    f'{" open" if i == 1 else ""}><summary>{i}. {escape(name)} · p. {page}</summary>'
+                    f'<blockquote>{escape(source["text"])}</blockquote>{link}</details>'
+                )
+            st.html("".join(rows))
