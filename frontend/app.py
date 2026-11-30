@@ -15,7 +15,7 @@ st.set_page_config(page_title="Research Copilot", page_icon=":material/menu_book
 bootstrap.init()
 
 from frontend import api_client
-from frontend.components import create_chat, library, render_message, sidebar, starter_cards
+from frontend.components import create_chat, library, open_upload, render_message, sidebar, starter_cards
 
 st.html(Path(__file__).with_name("notebook.css"))
 demo = os.getenv("DEMO_MODE") == "1"
@@ -43,11 +43,14 @@ except Exception:
     st.stop()
 
 with st.container(key="notebook_intro"):
-    st.title("Research notebook")
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+        st.title("Research notebook")
+        if not demo:
+            st.button("Add a PDF", icon=":material/upload_file:", on_click=open_upload)
     if not messages:
         st.write("Ask a question across your papers. Open the retrieved passages to check the answer.")
-        if not documents:
-            st.info("Open the Library to add your first PDF.")
+        if not documents and not demo:
+            st.caption("Add your first PDF to search its pages.")
 
 paper_ids = {d["filename"]: d["arxiv_id"] for d in documents if d.get("arxiv_id")}
 for message in messages:
@@ -59,9 +62,12 @@ locked = demo and used >= limit
 if demo:
     st.caption(f"{max(0, limit - used)} of {limit} demo questions remaining this visit.")
 
+if "paper_draft" in st.session_state:
+    st.session_state.question_composer = st.session_state.pop("paper_draft")
+
 # Keeping the first question near the notebook heading also works on small screens.
 def composer():
-    return st.chat_input("Ask about your papers…", max_chars=500 if demo else 2000, disabled=locked)
+    return st.chat_input("Ask about your papers…", key="question_composer", max_chars=500 if demo else 2000, disabled=locked)
 
 if messages:
     prompt = composer()
