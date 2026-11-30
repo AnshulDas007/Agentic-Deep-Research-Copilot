@@ -38,7 +38,7 @@ python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 python -m streamlit run frontend/app.py --server.address 127.0.0.1
 ```
 
-Open **Library → Add a PDF**, upload a text-based PDF up to 10 MiB, and select **Index paper**. Switch to **Notebook** to ask a question. Personal mode starts with its own empty library. To seed it with the demo papers too, run `python scripts/ingest_demo.py` before starting the servers. Scanned pages need a text layer. API documentation is available at `http://127.0.0.1:8000/docs`.
+Select **Add a PDF** in the notebook, choose a text-based PDF up to 10 MiB, and select **Index paper**. The library confirms how many passages were indexed. Select **Ask about paper** to open an editable question about that file, then press Enter to send it. Personal mode starts with its own empty library. To seed it with the demo papers too, run `python scripts/ingest_demo.py` before starting the servers. Scanned pages need a text layer. API documentation is available at `http://127.0.0.1:8000/docs`.
 
 ## Where the answer comes from
 
